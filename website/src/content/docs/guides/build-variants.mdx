@@ -23,7 +23,7 @@ One environment variable controls the native module on both platforms:
 
 Values are case-insensitive.
 
-**Set it when native dependencies are resolved**, not only when compiling: during `expo prebuild`, `pod install`, and Gradle configuration. Changing it and rebuilding without re-running those steps does nothing.
+**Set it when native dependencies are resolved**, not only when compiling: during `expo prebuild`, `pod install` or `npx react-native spm`, and Gradle configuration. Changing it and rebuilding without re-running those steps does nothing.
 
 To include Appduct in a release build, for example an internal build your CI or an agent drives:
 
@@ -59,6 +59,19 @@ At `0` or `false` the package is excluded from the build altogether, so nothing 
 **A misspelled value falls back to the default.** On Expo, prebuild fails with an error. In a bare React Native project, nothing reports it. Check the built app with [`appduct doctor`](#verify-the-built-app).
 
 When Appduct is included, `pod install` and Gradle print `[appduct] native module INCLUDED in this build`. Nothing prints when it's left out. Treat the line as an early warning; `appduct doctor` is the real check.
+
+### Swift Package Manager
+
+If your iOS app builds with Swift Package Manager instead of CocoaPods (React Native 0.88's `npx react-native spm`, or Expo's `experiments.swiftPackageManager`), the table above still holds, with these differences:
+
+- **Xcode also reads `APPDUCT_ENABLED` when it builds**, so set it for both steps: prebuild (or `npx react-native spm`) and the build itself, for example `APPDUCT_ENABLED=1 npx expo run:ios --configuration Release`, or in the environment of `xcodebuild`.
+- **After changing `APPDUCT_ENABLED`, build from a clean build folder.** Xcode keeps the value from the first build in its build folder (`DerivedData`, or the `-derivedDataPath` you pass) and ignores a later change. Delete that folder, then build again.
+- **`configurations` in `react-native.config.js` has no effect.** Only `APPDUCT_ENABLED=1` widens inclusion beyond `Debug`.
+- **Nothing prints `[appduct] native module INCLUDED`.** Check the built app with `appduct doctor`.
+
+<Aside type="caution">
+Build store releases from a clean build folder. A folder that once built with `APPDUCT_ENABLED=1` keeps including Appduct even after you unset the variable. Run `appduct doctor --assert-absent` on the result.
+</Aside>
 
 ## Flutter: the `APPDUCT_ENABLED` define
 

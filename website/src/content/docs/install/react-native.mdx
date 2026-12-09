@@ -13,6 +13,7 @@ This page sets up `@appduct/react-native` in an Expo or bare React Native app. W
 **Requirements**
 
 - React Native with the New Architecture, on iOS 15.1+ and Android.
+- On iOS, either CocoaPods or Swift Package Manager (React Native 0.88+, or Expo with `experiments.swiftPackageManager`).
 - A development build (Expo) or a bare React Native app. Expo Go can't load native code, so Appduct is inactive there.
 - The `appduct` CLI on your computer: `npm install -g appduct` (Node 20 or newer).
 
@@ -127,6 +128,8 @@ You don't need keys, certificates, or a config plugin for a first run, in any bu
      </TabItem>
      <TabItem label="Bare React Native">
        Install pods (`cd ios && pod install`), then build and run the app as usual.
+
+       If the iOS app builds with Swift Package Manager instead of CocoaPods, run `npx react-native spm` from the project root to link Appduct along with your other packages.
      </TabItem>
    </Tabs>
 
