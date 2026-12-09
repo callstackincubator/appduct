@@ -54,6 +54,7 @@ pnpm playground:appduct -- events tail --follow
 - **Try a reload.** Press `r` in Metro with an active session. The session resumes with the same alias. Killing the native app requires a new link.
 - **Use QR for a physical device.** Run `pnpm playground:appduct -- sessions link --qr`; the device must be on the same local network as your computer.
 - **Debug includes Appduct.** For internal release builds or JavaScript stripping, see [Build variants](https://callstackincubator.github.io/appduct/guides/build-variants/).
+- **iOS builds with CocoaPods by default.** To build with Swift Package Manager, set `PLAYGROUND_SPM=1` for both `pnpm exec expo prebuild --clean --platform ios` and the build. On Expo SDK 58 that build stops with `Unable to resolve module dependency: 'RNScreens'` in ExpoRouter: Expo's generated package for expo-router leaves out its RNScreens dependency.
 - **This example targets iOS and Android.** For a browser example, use the [Web playground](../playground-web/README.md). The SDK also supports [Web builds](https://callstackincubator.github.io/appduct/install/react-native/).
 
 ## Learn more
