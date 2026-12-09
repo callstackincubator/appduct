@@ -1,7 +1,17 @@
+// Compiled out where APPDUCT_ENABLED is not defined: never under CocoaPods (Appduct.podspec
+// always defines it), but in a SwiftPM Release build by default (see Package.swift).
+#if APPDUCT_ENABLED
+
 import Foundation
 
+#if SWIFT_PACKAGE
+  // AppductTurboBridging lives in the Objective-C++ target; CocoaPods compiles both into one module.
+  import Appduct
+#endif
+
 /// Bridges the phase-2 TurboModule spec (`NativeAppduct.ts`) / to Objective-C++
-//(`RCTNativeAppduct`). Every structured value crosses as a JSON string; the / core
+//(`RCTNativeAppduct`, which sees it only through `AppductTurboBridging` and looks the class up by
+// its Objective-C name). Every structured value crosses as a JSON string; the / core
 //(`AppductClient`) owns session lifecycle, the tool registry, and per-call timeout/cancel/ /
 //progress. This file's only job is translation: JS tool calls become `onToolCall` events answered
 /// by `respondToToolCall`, via a continuation-per-call (`PendingToolCallStore`).
@@ -10,39 +20,34 @@ import Foundation
 /// closures and `pendingToolCalls` below are written once at init/wireEventHandlers time and are
 /// themselves thread-safe, so capturing `self` in the `Task {}` blocks throughout is sound.
 @objc(AppductTurboBridge)
-public final class AppductTurboBridge: NSObject, @unchecked Sendable {
+public final class AppductTurboBridge: NSObject, AppductTurboBridging, @unchecked Sendable {
   private let client = AppductClient()
   private let pendingToolCalls = PendingToolCallStore()
 
   /// Set once by `wireEventHandlers`, read by every per-tool handler installed afterwards.
-  private var toolCallEmitter: (@Sendable (NSString, NSString, NSString) -> Void)?
-  private var toolCancelEmitter: (@Sendable (NSString, NSString) -> Void)?
+  private var toolCallEmitter: (@Sendable (String, String, String) -> Void)?
+  private var toolCancelEmitter: (@Sendable (String, String) -> Void)?
 
   @objc public override init() {
     super.init()
   }
 
-  @objc public func wireEventHandlers(
-    toolCall: @escaping @Sendable (NSString, NSString, NSString) -> Void,
-    toolCancel: @escaping @Sendable (NSString, NSString) -> Void,
-    stateChange: @escaping @Sendable (NSString, NSString?) -> Void,
-    sessionChange: @escaping @Sendable (NSString, NSString?, NSString?, NSString?) -> Void,
-    error: @escaping @Sendable (NSDictionary) -> Void
+  public func wireEventHandlers(
+    toolCall: @escaping @Sendable (String, String, String) -> Void,
+    toolCancel: @escaping @Sendable (String, String) -> Void,
+    stateChange: @escaping @Sendable (String, String?) -> Void,
+    sessionChange: @escaping @Sendable (String, String?, String?, String?) -> Void,
+    error: @escaping @Sendable ([String: Any]) -> Void
   ) {
     toolCallEmitter = toolCall
     toolCancelEmitter = toolCancel
 
     Task {
       _ = await self.client.onStateChange { event in
-        stateChange(event.state.rawValue as NSString, event.reason as NSString?)
+        stateChange(event.state.rawValue, event.reason)
       }
       _ = await self.client.onSessionChange { event in
-        sessionChange(
-          event.type.rawValue as NSString,
-          event.sessionId as NSString?,
-          event.alias as NSString?,
-          event.reason as NSString?
-        )
+        sessionChange(event.type.rawValue, event.sessionId, event.alias, event.reason)
       }
       _ = await self.client.onError { event in
         error(AppductTurboBridge.errorPayload(event))
@@ -50,31 +55,29 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
     }
   }
 
-  private static func errorPayload(_ event: AppductUnifiedErrorEvent) -> NSDictionary {
-    let payload = NSMutableDictionary()
-    payload["phase"] = event.phase as NSString
-    payload["message"] = event.message as NSString
-    if let code = event.code { payload["code"] = code as NSString }
-    if let nativeCode = event.nativeCode { payload["nativeCode"] = nativeCode as NSString }
-    if let closeReason = event.closeReason { payload["closeReason"] = closeReason as NSString }
-    if let isRetryable = event.isRetryable { payload["isRetryable"] = NSNumber(value: isRetryable) }
-    if let hint = event.hint { payload["hint"] = hint as NSString }
-    if let toolName = event.toolName { payload["toolName"] = toolName as NSString }
-    if let invocationId = event.invocationId { payload["invocationId"] = invocationId as NSString }
+  private static func errorPayload(_ event: AppductUnifiedErrorEvent) -> [String: Any] {
+    var payload: [String: Any] = ["phase": event.phase, "message": event.message]
+    if let code = event.code { payload["code"] = code }
+    if let nativeCode = event.nativeCode { payload["nativeCode"] = nativeCode }
+    if let closeReason = event.closeReason { payload["closeReason"] = closeReason }
+    if let isRetryable = event.isRetryable { payload["isRetryable"] = isRetryable }
+    if let hint = event.hint { payload["hint"] = hint }
+    if let toolName = event.toolName { payload["toolName"] = toolName }
+    if let invocationId = event.invocationId { payload["invocationId"] = invocationId }
     return payload
   }
 
   // MARK: registerTool / unregisterTool (sync, throwing -- no Promise in the frozen spec)
 
-  @objc public func registerTool(descriptorJson: NSString) throws {
-    let value = try JSONValue.parse(descriptorJson as String)
+  public func registerTool(descriptorJson: String) throws {
+    let value = try JSONValue.parse(descriptorJson)
     let descriptor = try parseToolDescriptor(value)
 
     try client.registerTool(descriptor, handler: makeBridgeHandler())
   }
 
-  @objc public func unregisterTool(name: NSString) {
-    client.unregisterTool(name as String)
+  public func unregisterTool(name: String) {
+    client.unregisterTool(name)
   }
 
   // MARK: registerEvent / unregisterEvent (sync, throwing, like the tool pair)
@@ -83,8 +86,8 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
   /// The live registration per declared name, so `unregisterEvent(name)` can withdraw it.
   private var eventRegistrations: [String: EventRegistration] = [:]
 
-  @objc public func registerEvent(descriptorJson: NSString) throws {
-    let descriptor = try parseEventDescriptor(try JSONValue.parse(descriptorJson as String))
+  public func registerEvent(descriptorJson: String) throws {
+    let descriptor = try parseEventDescriptor(try JSONValue.parse(descriptorJson))
     let registration = try client.registerEvent(descriptor)
 
     eventRegistrationsLock.lock()
@@ -92,9 +95,9 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
     eventRegistrationsLock.unlock()
   }
 
-  @objc public func unregisterEvent(name: NSString) {
+  public func unregisterEvent(name: String) {
     eventRegistrationsLock.lock()
-    let registration = eventRegistrations.removeValue(forKey: name as String)
+    let registration = eventRegistrations.removeValue(forKey: name)
     eventRegistrationsLock.unlock()
 
     registration?.remove()
@@ -111,13 +114,13 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
       }
 
       let argsJson = try JSONValue.object(args).serialized()
-      self.toolCallEmitter?(context.callId as NSString, context.toolName as NSString, argsJson as NSString)
+      self.toolCallEmitter?(context.callId, context.toolName, argsJson)
 
       do {
         return try await self.pendingToolCalls.awaitAnswer(id: context.callId)
       } catch is CancellationError {
         let reason = await context.cancelReason() ?? "client_cancelled"
-        self.toolCancelEmitter?(context.callId as NSString, reason as NSString)
+        self.toolCancelEmitter?(context.callId, reason)
         throw CancellationError()
       }
     }
@@ -125,12 +128,11 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
 
   // MARK: respondToToolCall / reportToolProgress (sync, fire-and-forget)
 
-  @objc public func respondToToolCall(id: NSString, resultJson: NSString?, errorJson: NSString?) {
-    let callId = id as String
+  public func respondToToolCall(id callId: String, resultJson: String?, errorJson: String?) {
 
     if let errorJson {
       guard
-        let value = try? JSONValue.parse(errorJson as String),
+        let value = try? JSONValue.parse(errorJson),
         let object = value.objectValue,
         let type = object["type"]?.stringValue,
         let message = object["message"]?.stringValue
@@ -147,7 +149,7 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
 
     let resultValue: JSONValue
     do {
-      resultValue = try (resultJson.map { try JSONValue.parse($0 as String) }) ?? .null
+      resultValue = try (resultJson.map { try JSONValue.parse($0) }) ?? .null
     } catch {
       pendingToolCalls.reject(
         id: callId,
@@ -158,32 +160,30 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
     pendingToolCalls.resolve(id: callId, result: resultValue)
   }
 
-  @objc public func reportToolProgress(id: NSString, progress: NSNumber?, message: NSString?) {
-    let callId = id as String
+  public func reportToolProgress(id callId: String, progress: NSNumber?, message: String?) {
     let progressValue = progress?.doubleValue
-    let messageValue = message as String?
     Task {
-      await self.client.reportToolProgress(callId: callId, progress: progressValue, message: messageValue)
+      await self.client.reportToolProgress(callId: callId, progress: progressValue, message: message)
     }
   }
 
   // MARK: handleUrl (sync, boolean return)
 
-  @objc public func handleUrl(_ url: NSString) -> Bool {
-    client.handleUrl(url as String)
+  public func handleUrl(_ url: String) -> Bool {
+    client.handleUrl(url)
   }
 
   // MARK: connect / restoreSession / disconnect / postEvent (Promise-returning)
 
-  @objc public func connect(
-    inputJson: NSString,
+  public func connect(
+    inputJson: String,
     supersede: Bool,
     resolve: @escaping @Sendable (Any?) -> Void,
     reject: @escaping @Sendable (String, String, Error?) -> Void
   ) {
     Task {
       do {
-        let value = try JSONValue.parse(inputJson as String)
+        let value = try JSONValue.parse(inputJson)
         let input = try parseAppductConnectInput(value)
         try await self.client.connect(input, supersede: supersede)
         resolve(nil)
@@ -193,7 +193,7 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
     }
   }
 
-  @objc public func restoreSession(
+  public func restoreSession(
     resolve: @escaping @Sendable (Any?) -> Void,
     reject: @escaping @Sendable (String, String, Error?) -> Void
   ) {
@@ -203,7 +203,7 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
     }
   }
 
-  @objc public func disconnect(
+  public func disconnect(
     resolve: @escaping @Sendable (Any?) -> Void,
     reject: @escaping @Sendable (String, String, Error?) -> Void
   ) {
@@ -213,16 +213,16 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
     }
   }
 
-  @objc public func postEvent(
-    name: NSString,
-    payloadJson: NSString?,
+  public func postEvent(
+    name: String,
+    payloadJson: String?,
     resolve: @escaping @Sendable (Any?) -> Void,
     reject: @escaping @Sendable (String, String, Error?) -> Void
   ) {
     Task {
       do {
-        let payload = try payloadJson.map { try JSONValue.parse($0 as String) }
-        try await self.client.postEvent(name as String, payload: payload)
+        let payload = try payloadJson.map { try JSONValue.parse($0) }
+        try await self.client.postEvent(name, payload: payload)
         resolve(nil)
       } catch is AppductClient.AppductNotActiveError {
         reject(
@@ -244,22 +244,22 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
 
   // MARK: Synchronous getters
 
-  @objc public func getState() -> NSString {
-    client.currentStateSnapshot() as NSString
+  public func getState() -> String {
+    client.currentStateSnapshot()
   }
 
-  @objc public func getSessionId() -> NSString? {
-    client.currentSessionIdSnapshot() as NSString?
+  public func getSessionId() -> String? {
+    client.currentSessionIdSnapshot()
   }
 
-  @objc public func getRegisteredToolsJson() -> NSString {
+  public func getRegisteredToolsJson() -> String {
     let tools = client.currentRegisteredToolsSnapshot()
     let json = JSONValue.array(tools.map { $0.wireValue })
-    return ((try? json.serialized()) ?? "[]") as NSString
+    return (try? json.serialized()) ?? "[]"
   }
 
   /// Purely a `Bundle.main` read (`currentAppductBuildConfig()`), so no actor hop is needed.
-  @objc public func getConstants() -> NSDictionary {
+  public func getConstants() -> [String: Any] {
     let config = currentAppductBuildConfig()
     return [
       "trust": config.trust,
@@ -273,7 +273,7 @@ public final class AppductTurboBridge: NSObject, @unchecked Sendable {
   /// Called by React Native when the bridge is torn down (e.g. a Metro reload). Tears down the
   /// client (cancels in-flight calls, invalidates the transport) asynchronously, the same
   /// deliberately-not-blocking tradeoff `AppductConnectionManager.invalidate()` documents.
-  @objc public func invalidate() {
+  public func invalidate() {
     Task {
       await self.client.destroy()
     }
@@ -330,3 +330,5 @@ final class PendingToolCallStore: @unchecked Sendable {
     body(continuation)
   }
 }
+
+#endif

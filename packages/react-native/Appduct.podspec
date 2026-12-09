@@ -31,7 +31,7 @@ Pod::Spec.new do |s|
   # scripts/sync-native-core.mjs (wired into this package's build/prepack scripts) -- not checked
   # into git, but present by the time CocoaPods reads this podspec, and included in the npm
   # tarball (see .npmignore) so an installed consumer has it too.
-  s.source_files = 'ios/*.{m,mm,swift}', 'ios/Core/**/*.swift'
+  s.source_files = 'ios/*.swift', 'ios/TurboModule/**/*.{h,mm}', 'ios/Core/**/*.swift'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
@@ -44,6 +44,9 @@ Pod::Spec.new do |s|
     # `-strict-concurrency=complete` keeps it that way by failing the build on any new concurrency
     # violation.
     'OTHER_SWIFT_FLAGS' => '-DAPPDUCT_ENABLED -strict-concurrency=complete',
+    # The Objective-C++ half reads the same switch (Package.swift leaves it undefined in a
+    # SwiftPM Release build; CocoaPods decides by linking instead, so it is always on here).
+    'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) APPDUCT_ENABLED=1',
   }
 
   if defined?(install_modules_dependencies)
