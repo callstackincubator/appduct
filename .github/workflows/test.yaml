@@ -441,6 +441,9 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     env:
+      # The Expo playground builds with Swift Package Manager by default; this job covers its
+      # CocoaPods build, and ios-spm below covers the default. Read by both prebuild and the build.
+      PLAYGROUND_COCOAPODS: "1"
       # Deliberately NOT USE_CCACHE=1. That makes react_native_post_install override CC/CXX/LD with
       # $(REACT_NATIVE_PATH)/scripts/xcode/ccache-clang.sh, and REACT_NATIVE_PATH does not resolve
       # for the CocoaPods-generated test app host in this pnpm workspace — react-native is hoisted
@@ -656,3 +659,64 @@ jobs:
       - name: Report ccache statistics
         if: always()
         run: ccache --show-stats --verbose
+
+  ios-spm:
+    # The Expo playground's default iOS build, with Swift Package Manager: Appduct links into Debug
+    # and compiles to nothing in Release. No ccache: SwiftPM targets build without the CocoaPods
+    # module setup the `ios` job's ccache settings were tuned for.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm via corepack
+        # Before setup-node, for the same reason as in the `ios` job.
+        run: |
+          mkdir -p "$RUNNER_TEMP/corepack"
+          corepack enable --install-directory "$RUNNER_TEMP/corepack" pnpm
+          echo "$RUNNER_TEMP/corepack" >> "$GITHUB_PATH"
+          corepack prepare --activate
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build packages
+        run: pnpm build
+      - name: Prebuild iOS
+        working-directory: playground
+        env:
+          CI: "true"
+          EXPO_NO_TELEMETRY: "1"
+          LANG: en_US.UTF-8
+        run: pnpm exec expo prebuild --platform ios
+      - name: Build playground for iOS Simulator (Debug)
+        working-directory: playground/ios
+        # No `-sdk iphonesimulator`: it would also apply to the Swift macro targets built for the
+        # Mac, which then fail. The destination alone picks the simulator SDK for the app.
+        run: >-
+          xcodebuild build -project playground.xcodeproj -scheme playground -configuration Debug
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build-debug
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=NO -skipMacroValidation -skipPackagePluginValidation
+          CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+      - name: appduct doctor — assert present (Debug)
+        run: >-
+          node packages/appduct/bin.js doctor
+          playground/ios/build-debug/Build/Products/Debug-iphonesimulator/playground.app
+          --assert-present
+      - name: Build playground for iOS Simulator (Release)
+        working-directory: playground/ios
+        run: >-
+          xcodebuild build -project playground.xcodeproj -scheme playground -configuration Release
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build-release
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=NO -skipMacroValidation -skipPackagePluginValidation
+          CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+      - name: appduct doctor — assert absent (Release, the default)
+        run: >-
+          node packages/appduct/bin.js doctor
+          playground/ios/build-release/Build/Products/Release-iphonesimulator/playground.app
+          --assert-absent
