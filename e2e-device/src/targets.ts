@@ -43,16 +43,37 @@ const native = path.join(repoRoot, "playground-native");
 const flutter = path.join(repoRoot, "playground-flutter");
 
 // `expo prebuild` writes ios/ and android/, which are not checked in; run it only when its output
-// is missing, since it reruns `pod install` every time. A build can leave a bare android/app/build
-// behind, so look for a file prebuild writes rather than the directory.
+// is missing, since it is slow. A build can leave a bare android/app/build behind, so look for a
+// file prebuild writes rather than the directory. On iOS that is the Swift Package Manager setup
+// (the playground's default), so an ios/ prebuilt for CocoaPods is prebuilt again; that setup is
+// what `--no-install` skips, so iOS runs without it.
 const prebuild = (platform: Platform, env?: Record<string, string>): Step[] =>
-  existsSync(path.join(expo, platform === "ios" ? "ios/Podfile" : "android/gradlew")) && !env
+  existsSync(path.join(expo, platform === "ios" ? "ios/ReactNativeSPM" : "android/gradlew")) && !env
     ? []
-    : [{ cmd: "pnpm", args: ["exec", "expo", "prebuild", "--platform", platform, "--no-install"], env }];
+    : [
+        {
+          cmd: "pnpm",
+          args: ["exec", "expo", "prebuild", "--platform", platform, ...(platform === "ios" ? ["--clean"] : ["--no-install"])],
+          env,
+        },
+      ];
 
-const xcodebuild = (args: string[], deviceId: string, cwd?: string): Step => ({
+// `sdk: false` for an app with Swift Package Manager dependencies that use Swift macros: `-sdk`
+// also applies to the macro targets Xcode builds for the Mac, and they fail. The destination alone
+// picks the simulator SDK for the app.
+const xcodebuild = (args: string[], deviceId: string, cwd?: string, { sdk = true } = {}): Step => ({
   cmd: "xcodebuild",
-  args: [...args, "-configuration", "Debug", "-sdk", "iphonesimulator", "-destination", `id=${deviceId}`, "-derivedDataPath", "build", "build"],
+  args: [
+    ...args,
+    "-configuration",
+    "Debug",
+    ...(sdk ? ["-sdk", "iphonesimulator"] : []),
+    "-destination",
+    `id=${deviceId}`,
+    "-derivedDataPath",
+    "build",
+    "build",
+  ],
   cwd,
 });
 
@@ -65,10 +86,7 @@ const targets: Record<TargetName, Target> = {
     scheme: "playground",
     build: (deviceId) => [
       ...prebuild("ios"),
-      { cmd: "pod", args: ["install"], cwd: "ios", env: { LANG: "en_US.UTF-8" } },
-      // Xcode 27 refuses pods that still declare iOS 9 (SDWebImage). A build setting given on the
-      // command line overrides every target, so the generated Podfile stays untouched.
-      xcodebuild(["-workspace", "playground.xcworkspace", "-scheme", "playground", "IPHONEOS_DEPLOYMENT_TARGET=15.1"], deviceId, "ios"),
+      xcodebuild(["-project", "playground.xcodeproj", "-scheme", "playground"], deviceId, "ios", { sdk: false }),
     ],
     artifact: "ios/build/Build/Products/Debug-iphonesimulator/playground.app",
     metro: true,

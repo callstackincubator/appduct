@@ -60,7 +60,7 @@ If any command here hangs or errors, run it with `--help` before improvising.
 ## Set up, every target
 
 ```bash
-export LANG=en_US.UTF-8                                   # `pod install` fails without it
+export LANG=en_US.UTF-8                                   # `pod install` fails without it (PLAYGROUND_COCOAPODS=1)
 export APPDUCT_STATE_DIR=/tmp/appduct-e2e-$$              # this branch's daemon, not the shared one
 mkdir -p "$APPDUCT_STATE_DIR" && echo '{"wssPort": 0}' > "$APPDUCT_STATE_DIR/config.json"   # 0 picks a free port
 pnpm install --frozen-lockfile && pnpm build              # repo root; builds the CLI and SDK
@@ -76,14 +76,18 @@ udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.n
 xcrun simctl boot "$udid" 2>/dev/null || true
 timeout 120 xcrun simctl bootstatus "$udid" -b
 cd playground
-[ -d ios ] || pnpm exec expo prebuild --platform ios      # generates ios/ and runs `pod install`
+[ -d ios ] || pnpm exec expo prebuild --platform ios      # generates ios/ for Swift Package Manager
 pnpm exec expo start --dev-client --port 8081 > /tmp/metro.log 2>&1 &
-timeout 900 xcodebuild -workspace ios/playground.xcworkspace -scheme playground -configuration Debug \
-  -sdk iphonesimulator -destination "id=$udid" -derivedDataPath ios/build build | tail -3   # about 2 min warm
+timeout 900 xcodebuild -project ios/playground.xcodeproj -scheme playground -configuration Debug \
+  -destination "id=$udid" -derivedDataPath ios/build build | tail -3   # about 2 min warm
 timeout 120 xcrun simctl install "$udid" ios/build/Build/Products/Debug-iphonesimulator/playground.app
 xcrun simctl openurl "$udid" "playground://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"   # launches into Metro, no tapping
 cd ..
 ```
+
+Never pass `-sdk iphonesimulator`: it also applies to the Swift macro targets Xcode builds for
+the Mac, and they fail. To test the CocoaPods build instead, export `PLAYGROUND_COCOAPODS=1` for
+the prebuild (with `--clean`) and the build, and build `-workspace ios/playground.xcworkspace`.
 
 If `simctl install` times out, shut the simulator down, boot it again and repeat the install.
 

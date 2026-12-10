@@ -6,7 +6,7 @@ const { withStringsXml } = require("expo/config-plugins");
 // name the freshly-generated Xcode project/workspace/scheme and the Gradle `rootProject.name`
 // (`@expo/config-plugins`' `ios/utils/Xcodeproj.js#sanitizedName` and
 // `android/Name.js#sanitizeNameForGradle`). CI (`.github/workflows/test.yaml`) hardcodes
-// `playground.xcworkspace` / `-scheme playground`, so renaming `expo.name` would silently break
+// `playground.xcodeproj` / `playground.xcworkspace` / `-scheme playground`, so renaming `expo.name` would silently break
 // those jobs. iOS has a documented way around this -- `ios.infoPlist.CFBundleDisplayName` -- because
 // `@expo/config-plugins`' `withDisplayName` plugin checks for it and skips deriving
 // `CFBundleDisplayName` from `expo.name` when it's set (see `ios-plugins.js`'s

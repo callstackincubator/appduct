@@ -1,0 +1,51 @@
+--- a/scripts/spm/manifests.js
++++ b/scripts/spm/manifests.js
+@@ -848,6 +848,36 @@
+ }
+ 
+ /**
++ * Appduct playground patch: a pure-Swift module's podspec can depend on a React Native library
++ * through `add_dependency(s, "<Pod>")` (expo-router does, on RNScreens). The generated package
++ * otherwise leaves that dependency out and the module fails to import it. Link each such pod that
++ * React Native autolinked under `<outDir>/../libs/<Pod>`.
++ */
++function autolinkedPodDependencies(moduleRoot, pkgDir, outDir) {
++  const targetDeps = [];
++  const pkgDeps = [];
++  const srcDir = appleSourceDir(moduleRoot);
++  let podspecs = [];
++  try {
++    podspecs = fs.readdirSync(srcDir).filter((name) => name.endsWith('.podspec'));
++  } catch {}
++  const names = new Set();
++  for (const podspec of podspecs) {
++    const text = fs.readFileSync(path.join(srcDir, podspec), 'utf8');
++    for (const match of text.matchAll(/^\s*add_dependency\(\s*\w+\s*,\s*['"]([^'"]+)['"]/gm)) {
++      names.add(match[1]);
++    }
++  }
++  for (const name of names) {
++    const libDir = path.join(outDir, '..', 'libs', name);
++    if (!fs.existsSync(libDir)) continue;
++    pkgDeps.push(`.package(name: "${name}", path: "${escapeSwiftString(path.relative(pkgDir, libDir))}")`);
++    targetDeps.push(`.product(name: "${name}", package: "${name}")`);
++  }
++  return { targetDeps, pkgDeps };
++}
++
++/**
+  * Render `manifest` against Expo's binary-free framework interface tree, with RN's
+  * invariant React products injected and its floor raised to the minimum, and write it
+  * to `<outDir>/expo-source/<name>` beside a `root` symlink to the real module source,
+@@ -868,6 +898,11 @@
+   }
+ ) {
+   const { targetDeps, pkgDeps } = sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath);
++  if (manifest.pureSwift) {
++    const deps = autolinkedPodDependencies(moduleRoot, path.join(outDir, 'expo-source', manifest.name), outDir);
++    targetDeps.push(...deps.targetDeps);
++    pkgDeps.push(...deps.pkgDeps);
++  }
+   const { manifest: linked, partlyProvidedPackages } = withoutSatisfiedProducts(
+     manifest,
+     satisfiedDependencies
