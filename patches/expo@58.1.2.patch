@@ -1,3 +1,15 @@
+--- a/scripts/spm/direct.js
++++ b/scripts/spm/direct.js
+@@ -112,6 +112,9 @@
+ 
+ let package = Package(
+     name: "${name}",
++    // Appduct playground patch: without a floor, Xcode 26 builds this package for iOS 12 and
++    // refuses React Native's header products, which require iOS 15.
++    platforms: [.iOS("15.1")],
+     products: [
+         .library(name: "${name}", targets: ["${name}", "${dependenciesTarget}"]),
+     ],
 --- a/scripts/spm/manifests.js
 +++ b/scripts/spm/manifests.js
 @@ -848,6 +848,36 @@
