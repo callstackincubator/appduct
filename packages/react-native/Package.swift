@@ -60,8 +60,9 @@ let package = Package(
       name: "AppductSwift",
       dependencies: ["Appduct"],
       path: "ios",
+      // Everything else under ios/ is Swift, the same set the podspec's `ios/*.swift` and
+      // `ios/Core/**/*.swift` globs pick up, so a new file there builds under both.
       exclude: ["TurboModule"],
-      sources: ["Core", "AppductTurboBridge.swift"],
       swiftSettings: [
         .define("APPDUCT_ENABLED", enabledCondition),
         // Same strictness as the podspec's `-strict-concurrency=complete`.

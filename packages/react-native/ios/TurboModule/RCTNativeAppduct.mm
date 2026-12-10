@@ -1,6 +1,8 @@
-// Compiled out where APPDUCT_ENABLED is not defined: never under CocoaPods (Appduct.podspec
-// always defines it), but in a SwiftPM Release build by default (see Package.swift).
-#if APPDUCT_ENABLED
+// Under SwiftPM, compiled out unless APPDUCT_ENABLED is defined, which Package.swift leaves
+// undefined in a Release build by default. CocoaPods needs no define: autolinking already decided
+// whether this pod links into the build, so nothing a Podfile does to the pod's preprocessor
+// definitions can drop the module from a build that links it.
+#if !defined(SWIFT_PACKAGE) || APPDUCT_ENABLED
 
 #import <AppductSpec/AppductSpec.h>
 #import <React/RCTBridgeModule.h>

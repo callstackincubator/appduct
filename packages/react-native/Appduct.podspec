@@ -44,9 +44,6 @@ Pod::Spec.new do |s|
     # `-strict-concurrency=complete` keeps it that way by failing the build on any new concurrency
     # violation.
     'OTHER_SWIFT_FLAGS' => '-DAPPDUCT_ENABLED -strict-concurrency=complete',
-    # The Objective-C++ half reads the same switch (Package.swift leaves it undefined in a
-    # SwiftPM Release build; CocoaPods decides by linking instead, so it is always on here).
-    'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) APPDUCT_ENABLED=1',
   }
 
   if defined?(install_modules_dependencies)
