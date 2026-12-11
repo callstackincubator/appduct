@@ -11,6 +11,14 @@ import PackageDescription
 // `#if APPDUCT_ENABLED`, which is defined for `Debug` only, so a Release build compiles Appduct to
 // nothing. APPDUCT_ENABLED=0 never reaches this file: autolinking drops the package before Xcode
 // resolves it. Any value other than 1/true keeps the dev-only default, so a typo fails closed.
+//
+// A stale build folder fails open, on purpose. Xcode caches the evaluated manifest in the build
+// folder, so a folder first built with APPDUCT_ENABLED=1 keeps every configuration enabled after
+// the variable is unset, until the folder is deleted (the build variants guide says
+// so). The root Package.swift avoids this with the `AlwaysEnabled` trait, but React Native's
+// autolinking references this package as `.package(name:path:)` from a generated manifest and
+// `swiftpmConfig` has no way to pass traits, so the environment is the only input we get. A file
+// check in this manifest would be cached the same way.
 let enabledInEveryConfiguration = ["1", "true"].contains(
   Context.environment["APPDUCT_ENABLED"]?.trimmingCharacters(in: .whitespaces).lowercased()
 )
