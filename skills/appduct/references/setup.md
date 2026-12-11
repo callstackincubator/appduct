@@ -33,6 +33,9 @@ not do it as part of a first-time setup.
    `@appduct/react-native/metro` (call it last, after anything else that sets
    `resolver.resolveRequest`) and build releases with `APPDUCT_ENABLED=0`. See
    https://callstackincubator.github.io/appduct/guides/build-variants/.
+   With Swift Package Manager on iOS, Xcode reads `APPDUCT_ENABLED` at build time and keeps the
+   first value it saw in the build folder: after changing it, delete the build folder, and build
+   store releases from a clean one.
 
 ## Expo
 
@@ -52,7 +55,8 @@ not do it as part of a first-time setup.
    `--android-app-id <package> --ios-app-id <bundle-id>` (`expo.android.package` and
    `expo.ios.bundleIdentifier`) so `--open android` and `appduct_connect` can deliver links
    without an `--app-id` on every call.
-5. Run prebuild or rebuild the native project so the native config is applied.
+5. Run prebuild or rebuild the native project so the native config is applied. This works
+   the same with `experiments.swiftPackageManager` on.
 6. Use a development build. Expo Go is not enough — this library ships native code.
 
 If the project uses a dynamic `app.config.js` / `app.config.ts`, discovery does not apply
@@ -62,7 +66,9 @@ If the project uses a dynamic `app.config.js` / `app.config.ts`, discovery does 
 ## Bare React Native
 
 1. Add `@appduct/react-native` to the app dependencies.
-2. Run the normal native dependency installation steps for the project.
+2. Run the normal native dependency installation steps for the project: `pod install` with
+   CocoaPods, or `npx react-native spm` when the iOS app builds with Swift Package Manager
+   (React Native 0.88+). Either way, Appduct is in debug builds only.
 3. Configure URL schemes / intent filters so bootstrap links (`{scheme}:///?appduct=…`)
    open your app.
 4. Run `appduct init` in the project root. With no `app.json` `expo.scheme`, discovery
