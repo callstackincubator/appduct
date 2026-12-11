@@ -17,7 +17,7 @@
  *   `AppductCoreMarker` (`packages/native/ios/Sources/AppductCore/Real/AppductCoreMarker.swift`),
  *   an `@objc` class compiled only into the real implementation, never into the SwiftPM package's
  *   `Stub/` branch, so its presence cannot be confused with a stub build. `RCTNativeAppduct`
- *   (`RCT_EXPORT_MODULE`, see `packages/react-native/ios/RCTNativeAppduct.mm`) is kept as a second
+ *   (`RCT_EXPORT_MODULE`, see `packages/react-native/ios/TurboModule/RCTNativeAppduct.mm`) is kept as a second
  *   real-code signal for artifacts built before the marker existed. Both are Objective-C runtime
  *   metadata — they live in `__objc_classname`/`__objc_data`, and `strip`/release optimization
  *   leaves them alone because removing them would break `+[NSObject class]`-based dispatch. (A

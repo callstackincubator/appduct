@@ -21,6 +21,10 @@ const ANDROID_BASE = {
  * `android/build.gradle` instead, via a `APPDUCT_ENABLED`-gated source set swap -- see that
  * file's own comment. Zero-config default is dev-only; release needs `APPDUCT_ENABLED=1` to
  * opt in, on both platforms, just through different mechanisms.
+ *
+ * React Native's SwiftPM autolinking ignores `configurations` and links the package into every
+ * configuration; `Package.swift` applies the same dev-only default at compile time instead. Only
+ * `excluded` below takes effect there.
  */
 const devOnly = {
   android: ANDROID_BASE,

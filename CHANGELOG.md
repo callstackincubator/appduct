@@ -11,6 +11,7 @@ section into a versioned heading.
 
 ## Unreleased
 
+- **New: `@appduct/react-native` works in iOS apps that build with Swift Package Manager instead of CocoaPods.** That covers React Native 0.88's `npx react-native spm` and Expo's `experiments.swiftPackageManager`; CocoaPods apps need no changes, and how release builds differ is in [Build variants](https://callstackincubator.github.io/appduct/guides/build-variants/#swift-package-manager).
 - **Docs: the website has a guide for `@appduct/e2e`.** [Test with e2e](https://callstackincubator.github.io/appduct/guides/e2e/) covers the `appduct` fixture, the agent tools and what to check when a test can't connect.
 
 ## 0.16.0 (2026-10-21)

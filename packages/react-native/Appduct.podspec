@@ -31,7 +31,7 @@ Pod::Spec.new do |s|
   # scripts/sync-native-core.mjs (wired into this package's build/prepack scripts) -- not checked
   # into git, but present by the time CocoaPods reads this podspec, and included in the npm
   # tarball (see .npmignore) so an installed consumer has it too.
-  s.source_files = 'ios/*.{m,mm,swift}', 'ios/Core/**/*.swift'
+  s.source_files = 'ios/*.swift', 'ios/TurboModule/**/*.{h,mm}', 'ios/Core/**/*.swift'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
