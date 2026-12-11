@@ -11,8 +11,8 @@ By default, Appduct is in your **debug** builds and not in your **release** buil
 
 Which builds include Appduct and what an included build trusts are separate decisions. For trust, see [Security](/appduct/guides/security/).
 
-<Aside type="caution" title="iOS with Swift Package Manager: build releases from a clean build folder">
-Xcode keeps the `APPDUCT_ENABLED` value from the first build in its build folder (`DerivedData`, or the `-derivedDataPath` you pass). A folder that once built with `APPDUCT_ENABLED=1` keeps including Appduct in Release builds after you unset the variable. Delete the build folder before a store build, and run `appduct doctor --assert-absent` on the result. See [Swift Package Manager](#swift-package-manager).
+<Aside type="caution" title="iOS with Swift Package Manager: delete the build folder after changing APPDUCT_ENABLED">
+Once you build with `APPDUCT_ENABLED=1`, later builds from the same build folder keep including Appduct, even in Release and even after you unset the variable. Before a store build, delete the build folder (`DerivedData`, or the `-derivedDataPath` you pass to `xcodebuild`), then check the app with `appduct doctor --assert-absent`. See [Swift Package Manager](#swift-package-manager).
 </Aside>
 
 ## React Native: the `APPDUCT_ENABLED` variable
