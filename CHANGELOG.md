@@ -11,6 +11,8 @@ section into a versioned heading.
 
 ## Unreleased
 
+- **Fix: `@appduct/e2e` works with e2e 0.24 and newer, where every test file that used `withAppduct` failed with `COLLECTION_ERROR`.** On those versions, a config with a web target must list its platforms, as in `withAppduct(test, { platforms: ["web"] })`; see [Test with e2e](https://callstackincubator.github.io/appduct/guides/e2e/#set-up-the-fixture).
+
 ## 0.17.0 (2026-12-11)
 
 - **New: `@appduct/react-native` works in iOS apps that build with Swift Package Manager instead of CocoaPods.** That covers React Native 0.88's `npx react-native spm` and Expo's `experiments.swiftPackageManager`; CocoaPods apps need no changes, and how release builds differ is in [Build variants](https://callstackincubator.github.io/appduct/guides/build-variants/#swift-package-manager).

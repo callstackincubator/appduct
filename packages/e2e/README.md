@@ -7,7 +7,7 @@ Call your app's Appduct tools from [e2e](https://github.com/e2e-inc/e2e) tests, 
 ## Requirements
 
 - An app that registers tools with an Appduct SDK, in a debug build. Web pages load `@appduct/web` from a development build.
-- e2e 0.21 or newer, with its web or mobile engine.
+- e2e 0.21 or newer, with its web or mobile engine. To run web and mobile targets from one config, use any of these versions except 0.24.
 - Web, iOS simulator or Android emulator targets.
 - For iOS and Android, the app's URL scheme in `.appduct/config.json` at your e2e project root, as the `appduct` CLI reads it.
 
@@ -25,6 +25,12 @@ import { test as base } from "e2e";
 import { withAppduct } from "@appduct/e2e";
 
 export const test = withAppduct(base);
+```
+
+`withAppduct(base)` covers iOS and Android targets. If your `e2e.config.ts` has a web target, list the platforms of all its targets:
+
+```ts
+export const test = withAppduct(base, { platforms: ["web", "ios"] });
 ```
 
 `base` can also be an engine's `test`, such as the one from `@e2e-dev/mobile`, or a `test` you already extended with fixtures of your own. Then write tests with it:
