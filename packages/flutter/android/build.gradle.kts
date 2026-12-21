@@ -1,5 +1,5 @@
 group = "dev.appduct"
-version = "0.17.0"
+version = "0.17.1"
 
 buildscript {
     repositories {
