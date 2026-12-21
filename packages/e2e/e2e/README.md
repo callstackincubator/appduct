@@ -7,7 +7,7 @@ Runs `@appduct/e2e` through the e2e CLI against the playgrounds, the way a user'
 ```bash
 pnpm build
 pnpm --filter appduct exec playwright-core install chromium       # once
-pnpm playground:web -- --port 5199                                # in another terminal
+pnpm playground:web --port 5199                                   # in another terminal
 cd packages/e2e/e2e
 ../node_modules/.bin/e2e run --config ./e2e.config.ts --target web
 ```
