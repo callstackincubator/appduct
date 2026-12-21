@@ -14,7 +14,7 @@ For Jest, Vitest, Detox or another runner, see [Drive the app from a test suite]
 ## Before you start
 
 - Your app registers tools with an Appduct SDK and runs a debug build. A web page loads `@appduct/web` from a development build. See [Installation](/appduct/install/react-native/).
-- e2e 0.21 or newer, with its web or mobile engine.
+- e2e 0.21 or newer, with its web or mobile engine. To run web and mobile targets from one config, use any of these versions except 0.24.
 - The target is a web page, an iOS simulator or an Android emulator.
 - For iOS and Android, `.appduct/config.json` with your app's URL scheme sits at your e2e project root. `appduct init` writes it; see [How the CLI finds your scheme](/appduct/guides/cli/#how-the-cli-finds-your-scheme).
 
@@ -35,6 +35,12 @@ For Jest, Vitest, Detox or another runner, see [Drive the app from a test suite]
    import { withAppduct } from "@appduct/e2e";
 
    export const test = withAppduct(base);
+   ```
+
+   `withAppduct(base)` covers iOS and Android targets. If your `e2e.config.ts` has a web target, list the platforms of all its targets:
+
+   ```ts
+   export const test = withAppduct(base, { platforms: ["web", "ios"] });
    ```
 
    `base` can also be an engine's `test`, such as the one from `@e2e-dev/mobile`, or a `test` you already extended with fixtures of your own.
@@ -136,6 +142,7 @@ After `app.open()`, `app.restart()` or a reload, the next call connects to the n
 
 ## When something goes wrong
 
+- **`fixture "appduct" names "device": target "web" has no "device" fixture`.** `withAppduct` doesn't know your config has a web target. Pass `platforms`, as in [Set up the fixture](#set-up-the-fixture). The same error about `"browser"` means `platforms` lists `"web"` but your config has no web target.
 - **`The page did not connect to Appduct within 10 s`.** The page doesn't load `@appduct/web`, or it runs a production build. Serve a development build; see [Web setup](/appduct/install/web/#production-builds).
 - **A mobile test fails with `timeout` after 60 seconds.** The app never opened the link. Check that the scheme in `.appduct/config.json` matches the installed app, and that the app is a debug build; see [Build variants](/appduct/guides/build-variants/).
 - **`tool_not_found`.** The app didn't register that tool within 10 seconds. A tool a screen registers exists only while that screen is open, so navigate there first. Check the name with `await appduct.tools()`.

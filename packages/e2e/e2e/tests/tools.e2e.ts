@@ -29,3 +29,10 @@ test("the agent calls the app's tools", async ({ app, appduct, agent }) => {
   await agent.act("add 2 and 3 with the app's sum tool");
   expect(await appduct.call("call_count")).toEqual({ count: 1 });
 });
+
+test("the agent calls the app's tools in a test that does not use appduct itself", async ({ app, agent, screen, platform }) => {
+  await app.open();
+  await agent.act("add 2 and 3 with the app's sum tool");
+  if (platform === "web") await expect(screen.getByText("Counted calls: 1")).toBeVisible();
+  else await expect(screen.getByTestId("call-count")).toHaveText("1");
+});
