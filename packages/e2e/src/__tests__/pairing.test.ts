@@ -2,7 +2,7 @@ import { AppductError, type AppClient } from "appduct/client";
 import { describe, expect, it } from "vitest";
 
 import { createMemoryDaemon } from "../memory-daemon.js";
-import { pairWith, type PairingDevice } from "../pairing.js";
+import { pairWith, targetOfContext, type PairingContext, type PairingDevice } from "../pairing.js";
 import type { Clock } from "../session.js";
 
 const clock: Clock = { now: () => 0, sleep: async () => undefined };
@@ -112,5 +112,43 @@ describe("pairing a web page", () => {
     });
     expect(fake.claimTimeouts.get("s1")).toBe(10_000);
     expect(fake.links[0]?.ttlSeconds).toBe(10);
+  });
+});
+
+describe("pairing through the context of e2e 0.27 and newer", () => {
+  const contextOf = (members: { screen?: object; alert?: () => Promise<void> }) => members as unknown as PairingContext;
+
+  it("opens the link with screen.navigate and accepts iOS's question with context.alert", async () => {
+    const fake = createMemoryDaemon();
+    const opened: string[] = [];
+    const context = contextOf({
+      screen: { navigate: async (url: string) => void opened.push(url) },
+      alert: async () => fake.appClaims("s1", client),
+    });
+
+    expect(await pairWith(targetOfContext("ios", context), fake.daemon, clock)).toBe(client);
+    expect(opened).toEqual(["myapp:///?appduct=s1"]);
+  });
+
+  it("connects the page of the test's screen", async () => {
+    const fake = createMemoryDaemon();
+    const evaluated: string[] = [];
+    const context = contextOf({
+      screen: {
+        url: async () => "http://localhost:5199/cart",
+        evaluate: async (script: string) => {
+          evaluated.push(script);
+          fake.appClaims("s1", client);
+        },
+      },
+    });
+
+    expect(await pairWith(targetOfContext("web", context), fake.daemon, clock)).toBe(client);
+    expect(fake.links[0]?.url).toBe("http://localhost:5199/cart");
+    expect(evaluated).toHaveLength(1);
+  });
+
+  it("refuses a platform Appduct has no SDK for", () => {
+    expect(() => targetOfContext("tv", contextOf({}))).toThrow(/web, iOS and Android/);
   });
 });

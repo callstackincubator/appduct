@@ -19,6 +19,24 @@ export type PairingTarget =
   | { platform: "web"; browser: PairingBrowser }
   | { platform: "ios" | "android"; device: PairingDevice };
 
+/** The part of e2e 0.27's `context` pairing uses. Which members exist depends on the target's engine. */
+export type PairingContext = {
+  readonly screen: PairingBrowser & { navigate(url: string): Promise<void> };
+  alert(action: "accept"): Promise<void>;
+};
+
+/** The target of e2e 0.27 and newer, where an engine's methods are on `context` and its `screen`. */
+export const targetOfContext = (platform: string, context: PairingContext): PairingTarget => {
+  if (platform === "web") return { platform, browser: context.screen };
+  if (platform === "ios" || platform === "android") {
+    return {
+      platform,
+      device: { openLink: (url) => context.screen.navigate(url), alert: (action) => context.alert(action) },
+    };
+  }
+  throw new Error(`Appduct pairs with web, iOS and Android targets, not "${platform}".`);
+};
+
 /** A device may still be launching the app; a page that loads `@appduct/web` connects at once. */
 const DEVICE_CLAIM_SECONDS = 60;
 const WEB_CLAIM_SECONDS = 10;

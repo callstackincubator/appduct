@@ -30,7 +30,7 @@
   },
   "peerDependencies": {
     "ai": "^7.0.0",
-    "e2e": ">=0.21.0 <1"
+    "e2e": ">=0.21.0 <1 || >=0.27.0-0 <1"
   },
   "devDependencies": {
     "@e2e-dev/mobile": "0.13.1",
