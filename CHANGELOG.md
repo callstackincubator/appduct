@@ -11,6 +11,8 @@ section into a versioned heading.
 
 ## Unreleased
 
+- **Fix: `@appduct/e2e` works with e2e 0.27, where every test file that used `withAppduct` failed with `no fixture is called "device"`.** On 0.27 a config with a web target no longer needs `platforms`; e2e 0.24 to 0.26 still do.
+
 ## 0.17.1 (2026-12-21)
 
 - **Fix: `@appduct/e2e` works with e2e 0.24 and newer, where every test file that used `withAppduct` failed with `COLLECTION_ERROR`.** On those versions, a config with a web target must list its platforms, as in `withAppduct(test, { platforms: ["web"] })`; see [Test with e2e](https://callstackincubator.github.io/appduct/guides/e2e/#set-up-the-fixture).

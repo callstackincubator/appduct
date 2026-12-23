@@ -21,7 +21,7 @@ import type { TestAPI, TestFixtures, TestHookFn } from "e2e";
 
 import { offerToAgent } from "./agent-tools.js";
 import { appductDaemon } from "./daemon.js";
-import { pairWith, type PairingBrowser, type PairingDevice, type PairingTarget } from "./pairing.js";
+import { pairWith, targetOfContext, type PairingBrowser, type PairingContext, type PairingDevice, type PairingTarget } from "./pairing.js";
 import { createSessions, type Appduct, type Clock } from "./session.js";
 
 export { appductTools } from "./agent-tools.js";
@@ -35,7 +35,7 @@ const clock: Clock = {
 /** One per worker process, shared by every `withAppduct` test in it. */
 const sessions = createSessions(clock);
 
-/** What the `appduct` fixture reads. An engine's fixture is undefined when the target runs on another engine. */
+/** What the `appduct` fixture reads before e2e 0.27. An engine's fixture is undefined when the target runs on another engine. */
 type EngineFixtures = Pick<TestFixtures, "platform"> & { readonly browser?: PairingBrowser; readonly device?: PairingDevice };
 
 /** The target's own fixture for its platform. Reads no other engine's: before 0.24 e2e throws on one the target lacks. */
@@ -61,8 +61,8 @@ export type AppductPlatform = PairingTarget["platform"];
 
 export type WithAppductOptions = {
   /**
-   * The platforms of the targets in `e2e.config.ts`. e2e 0.24 and newer reject a fixture that uses
-   * an engine the config does not have, so a config with a web target must list `"web"`. Older
+   * The platforms of the targets in `e2e.config.ts`. e2e 0.24 to 0.26 reject a fixture that uses
+   * an engine the config does not have, so a config with a web target must list `"web"`. Other
    * versions ignore it. Default: `["ios", "android"]`.
    */
   platforms?: readonly AppductPlatform[];
@@ -73,8 +73,8 @@ type BaseTest<Fixtures> = { beforeEach(fn: TestHookFn<Fixtures>): void };
 
 type Use = (session: Appduct) => Promise<void>;
 
-const provide = async (fixtures: EngineFixtures, use: Use): Promise<void> => {
-  const session = sessions.forTest(() => pairWith(targetOf(fixtures), appductDaemon, clock));
+const provide = async (target: () => PairingTarget, use: Use): Promise<void> => {
+  const session = sessions.forTest(async () => pairWith(target(), appductDaemon, clock));
   const withdraw = offerToAgent(session);
   try {
     await use(session);
@@ -84,17 +84,37 @@ const provide = async (fixtures: EngineFixtures, use: Use): Promise<void> => {
 };
 
 /**
- * The fixture for e2e 0.24 and newer, which reads the names a function destructures from its source
+ * The fixture for e2e 0.24 to 0.26, which reads the names a function destructures from its source
  * and sets up only those. That is why each combination of engines is written out.
  */
 const namedFixture = (platforms: readonly AppductPlatform[]) => {
   const web = platforms.includes("web");
   const mobile = platforms.some((platform) => platform !== "web");
   if (web && mobile) {
-    return async ({ platform, browser, device }: EngineFixtures, use: Use) => provide({ platform, browser, device }, use);
+    return async ({ platform, browser, device }: EngineFixtures, use: Use) => provide(() => targetOf({ platform, browser, device }), use);
   }
-  if (web) return async ({ platform, browser }: EngineFixtures, use: Use) => provide({ platform, browser }, use);
-  return async ({ platform, device }: EngineFixtures, use: Use) => provide({ platform, device }, use);
+  if (web) return async ({ platform, browser }: EngineFixtures, use: Use) => provide(() => targetOf({ platform, browser }), use);
+  return async ({ platform, device }: EngineFixtures, use: Use) => provide(() => targetOf({ platform, device }), use);
+};
+
+type ContextFixtures = { readonly platform: string; readonly context: PairingContext };
+
+/** The fixture for e2e 0.27 and newer, which has one `context` in place of the engines' own fixtures. */
+const contextFixture = async ({ platform, context }: ContextFixtures, use: Use) =>
+  provide(() => targetOfContext(platform, context), use);
+
+/**
+ * Whether this e2e has a `context` fixture: 0.27 brought it, and is also the first version whose
+ * `extend` refuses a fixture that names one nobody declares. Asking for `context` itself tells
+ * nothing, as older versions accept any name here and fail when they collect the tests.
+ */
+const hasContext = (test: { extend(fixtures: object): unknown }): boolean => {
+  try {
+    test.extend({ appductProbe: async ({ appductUndeclared: _ }: { appductUndeclared?: never }, use: () => Promise<void>) => use() });
+    return false;
+  } catch {
+    return true;
+  }
 };
 
 /** Names `appduct`, so a test that uses only `agent` still has a session for the agent's tools. */
@@ -116,9 +136,10 @@ export const withAppduct = <Fixtures extends TestFixtures>(
   const e2eTest = base as unknown as { extend(fixtures: object): TestAPI<Fixtures & { appduct: Appduct }> };
   try {
     // Before 0.24 e2e passes every fixture and sets up `appduct` for every test.
-    return e2eTest.extend({ appduct: (fixtures: EngineFixtures, use: Use) => provide(fixtures, use) });
+    return e2eTest.extend({ appduct: (fixtures: EngineFixtures, use: Use) => provide(() => targetOf(fixtures), use) });
   } catch {
     // Newer versions refuse a function that does not destructure. Any other problem fails again here.
-    return e2eTest.extend({ appduct: namedFixture(platforms), agent: agentWithSession });
+    const appduct = hasContext(e2eTest) ? contextFixture : namedFixture(platforms);
+    return e2eTest.extend({ appduct, agent: agentWithSession });
   }
 };
